@@ -7,6 +7,8 @@ public class Kullanici
     public string Email { get; set; } = string.Empty;
     public string ParolaHash { get; set; } = string.Empty;
     public string Rol { get; set; } = "Ogrenci";
+    public int BasarisizGirisSayisi { get; set; }
+    public DateTime? KilitBitis { get; set; }
 
     public ICollection<Soru> Sorular { get; set; } = new List<Soru>();
     public ICollection<Sinav> Sinavlar { get; set; } = new List<Sinav>();

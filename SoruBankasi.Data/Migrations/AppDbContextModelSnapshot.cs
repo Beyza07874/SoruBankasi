@@ -96,9 +96,15 @@ namespace SoruBankasi.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("BasarisizGirisSayisi")
+                        .HasColumnType("int");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("KilitBitis")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("ParolaHash")
                         .IsRequired()

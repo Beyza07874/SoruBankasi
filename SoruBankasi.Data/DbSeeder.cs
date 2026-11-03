@@ -7,11 +7,11 @@ public static class DbSeeder
 {
     public static void Seed(AppDbContext db)
     {
-        if (db.Kullanicilar.Any()) return; // zaten veri varsa tekrar ekleme
+        var hashsizler = db.Kullanicilar.Where(k => !k.ParolaHash.StartsWith("$2")).ToList(); foreach (var k in hashsizler) k.ParolaHash = BCrypt.Net.BCrypt.HashPassword("Deneme.1234"); if (hashsizler.Count > 0) db.SaveChanges(); if (db.Kullanicilar.Any()) return; // zaten veri varsa tekrar ekleme
 
-        var ogretmen = new Kullanici { AdSoyad = "Ayşe Yılmaz", Email = "ogretmen@ornek.com", ParolaHash = "HAFTA5", Rol = "Ogretmen" };
-        var ogrenci1 = new Kullanici { AdSoyad = "Mehmet Kaya", Email = "ogrenci1@ornek.com", ParolaHash = "HAFTA5", Rol = "Ogrenci" };
-        var ogrenci2 = new Kullanici { AdSoyad = "Zeynep Demir", Email = "ogrenci2@ornek.com", ParolaHash = "HAFTA5", Rol = "Ogrenci" };
+        var ogretmen = new Kullanici { AdSoyad = "Ayşe Yılmaz", Email = "ogretmen@ornek.com", ParolaHash = BCrypt.Net.BCrypt.HashPassword("Deneme.1234"), Rol = "Ogretmen" };
+        var ogrenci1 = new Kullanici { AdSoyad = "Mehmet Kaya", Email = "ogrenci1@ornek.com", ParolaHash = BCrypt.Net.BCrypt.HashPassword("Deneme.1234"), Rol = "Ogrenci" };
+        var ogrenci2 = new Kullanici { AdSoyad = "Zeynep Demir", Email = "ogrenci2@ornek.com", ParolaHash = BCrypt.Net.BCrypt.HashPassword("Deneme.1234"), Rol = "Ogrenci" };
         db.Kullanicilar.AddRange(ogretmen, ogrenci1, ogrenci2);
 
         var k1 = new Kazanim { Kod = "M.9.1.1", Ders = "Matematik", Aciklama = "Önermeleri ve doğruluk değerlerini açıklar." };
