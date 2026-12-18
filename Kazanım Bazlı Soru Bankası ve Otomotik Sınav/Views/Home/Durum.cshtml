@@ -1,0 +1,18 @@
+@{
+    int kod = (ViewBag.Kod as int?) ?? 0;
+    (string baslik, string aciklama) = kod switch
+    {
+        404 => ("Sayfa bulunamadı", "Aradığınız kayıt silinmiş, size ait değil ya da adres hatalı olabilir."),
+        403 => ("Yetkiniz yok", "Bu sayfayı görüntüleme yetkiniz bulunmuyor."),
+        400 => ("Geçersiz istek", "Gönderilen bilgiler anlaşılamadı. Sayfayı yenileyip tekrar deneyin."),
+        _ => ("Bir sorun oluştu", "İşlem tamamlanamadı. Lütfen tekrar deneyin.")
+    };
+    ViewData["Title"] = baslik;
+}
+
+<div class="text-center py-5">
+    <p class="display-4 text-muted">@kod</p>
+    <h2>@baslik</h2>
+    <p class="text-muted">@aciklama</p>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Ana sayfaya dön</a>
+</div>

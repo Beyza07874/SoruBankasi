@@ -1,0 +1,90 @@
+@using SoruBankasi.Business
+@using SoruBankasi.Entities
+@model List<Sonuc>
+@{
+    var sinav = (Sinav)ViewBag.Sinav;
+    ViewData["Title"] = sinav.Baslik + " – Sonuçlar";
+    int toplamPuan = sinav.SinavSorular.Sum(s => s.Puan);
+    var tamamlanan = Model.Where(s => s.Durum == SonucDurumlari.Tamamlandi).ToList();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">@sinav.Baslik – Sonuçlar</h2>
+    <div class="d-flex gap-2">
+        <a asp-action="Detay" asp-route-id="@sinav.Id" class="btn btn-secondary">← Sınav kâğıdı</a>
+        @if (Model.Any(s => s.TeslimTarihi != null))
+        {
+            <a asp-controller="Rapor" asp-action="Sinav" asp-route-id="@sinav.Id" class="btn btn-info">Kazanım raporu</a>
+        }
+        @if (Model.Any(s => s.Durum == SonucDurumlari.OnayBekliyor))
+        {
+            <a asp-controller="Degerlendirme" asp-action="Toplu" asp-route-sinavId="@sinav.Id" class="btn btn-warning">Bekleyenleri değerlendir</a>
+        }
+    </div>
+</div>
+
+<p class="text-muted">
+    Giren öğrenci: <strong>@Model.Count</strong> ·
+    Puanı kesinleşen: <strong>@tamamlanan.Count</strong>
+    @if (tamamlanan.Count > 0)
+    {
+        <span>· Ortalama (kesinleşenler): <strong>@tamamlanan.Average(s => s.ToplamPuan).ToString("0.##")</strong> / @toplamPuan</span>
+    }
+</p>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">Bu sınava henüz giren öğrenci yok.</p>
+}
+else
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Öğrenci</th>
+                <th>Başlangıç</th>
+                <th>Teslim</th>
+                <th>Durum</th>
+                <th>Puan</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var s in Model)
+            {
+                bool gec = s.TeslimTarihi != null
+                           && s.TeslimTarihi > s.BaslangicTarihi.AddMinutes(sinav.SureDk) + SinavUygulamaService.TeslimToleransi;
+                <tr>
+                    <td>@s.Ogrenci.AdSoyad</td>
+                    <td>@s.BaslangicTarihi.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>
+                        @(s.TeslimTarihi?.ToString("dd.MM.yyyy HH:mm") ?? "-")
+                        @if (gec) { <span class="badge bg-danger">süre sonrası</span> }
+                    </td>
+                    <td>
+                        @if (s.Durum == SonucDurumlari.Tamamlandi)
+                        {
+                            <span class="badge bg-success">Tamamlandı</span>
+                        }
+                        else if (s.Durum == SonucDurumlari.OnayBekliyor)
+                        {
+                            <span class="badge bg-warning text-dark">Onay bekliyor</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Devam ediyor</span>
+                        }
+                    </td>
+                    <td>@s.ToplamPuan.ToString("0.##") / @toplamPuan</td>
+                    <td class="text-end">
+                        <a asp-controller="SinavUygulama" asp-action="Sonuc" asp-route-id="@s.Id" class="btn btn-sm btn-outline-primary">Cevaplar</a>
+                        @if (s.TeslimTarihi != null)
+                        {
+                            <a asp-controller="Rapor" asp-action="Ogrenci" asp-route-id="@s.Id" class="btn btn-sm btn-outline-info">Kazanım</a>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

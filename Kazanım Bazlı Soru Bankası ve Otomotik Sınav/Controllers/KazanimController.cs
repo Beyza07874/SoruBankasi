@@ -1,9 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using SoruBankasi.Business;
 using SoruBankasi.Entities;
 
 namespace SoruBankasi.Web.Controllers;
 
+// Kazanım yönetimi sadece öğretmenlere açık (rol tabanlı erişim, 5. hafta)
+[Authorize(Roles = Roller.Ogretmen)]
 public class KazanimController : Controller
 {
     private readonly KazanimService _servis;

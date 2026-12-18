@@ -1,0 +1,57 @@
+@using SoruBankasi.Entities
+@model List<Sinav>
+@{
+    ViewData["Title"] = "Sınavlar";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Sınavlar</h2>
+    <a asp-action="Olustur" class="btn btn-primary">+ Otomatik sınav oluştur</a>
+</div>
+
+@if (TempData["Mesaj"] != null)
+{
+    <div class="alert alert-info">@TempData["Mesaj"]</div>
+}
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">Henüz sınav yok. "Otomatik sınav oluştur" ile ilk sınavı hazırlayın.</p>
+}
+else
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Başlık</th>
+                <th>Tarih</th>
+                <th>Süre</th>
+                <th>Soru</th>
+                <th>Tohum</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var s in Model)
+            {
+                <tr>
+                    <td>@s.Baslik</td>
+                    <td>@s.Tarih.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>@s.SureDk dk</td>
+                    <td>@s.SinavSorular.Count</td>
+                    <td><code>@s.Tohum</code></td>
+                    <td class="text-end text-nowrap">
+                        <a asp-action="Detay" asp-route-id="@s.Id" class="btn btn-sm btn-outline-primary">Görüntüle</a>
+                        <a asp-action="Pdf" asp-route-id="@s.Id" class="btn btn-sm btn-outline-danger">PDF</a>
+                        <a asp-action="Sonuclar" asp-route-id="@s.Id" class="btn btn-sm btn-outline-success">Sonuçlar</a>
+                        <a asp-controller="Rapor" asp-action="Sinav" asp-route-id="@s.Id" class="btn btn-sm btn-outline-info">Rapor</a>
+                        <form asp-action="Sil" asp-route-id="@s.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('Bu sınavı silmek istediğinize emin misiniz? Sorular bankada kalır.');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

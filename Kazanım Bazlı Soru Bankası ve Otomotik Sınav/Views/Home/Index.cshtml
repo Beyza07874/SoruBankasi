@@ -1,8 +1,83 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@{
+    ViewData["Title"] = "Ana Sayfa";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="text-center mb-4">
+    <h1 class="display-6">Kazanım Bazlı Soru Bankası ve Otomatik Sınav</h1>
+    <p class="text-muted">Kazanımlara göre etiketlenmiş sorulardan dengeli sınavlar oluşturun.</p>
 </div>
+
+@if (User.Identity?.IsAuthenticated != true)
+{
+    <div class="text-center">
+        <a asp-controller="Hesap" asp-action="Giris" class="btn btn-primary">Giriş yap</a>
+        <a asp-controller="Hesap" asp-action="Kayit" class="btn btn-outline-secondary">Kayıt ol</a>
+    </div>
+}
+else if (User.IsInRole(Roller.Ogretmen))
+{
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Kazanımlar</h5>
+                    <p class="card-text text-muted">Ders kazanımlarını ekleyin, düzenleyin, arayın.</p>
+                    <a asp-controller="Kazanim" asp-action="Index" class="btn btn-outline-primary">Aç</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Soru Bankası</h5>
+                    <p class="card-text text-muted">Çoktan seçmeli ve açık uçlu sorular; kazanım, tür ve zorluğa göre filtreleme.</p>
+                    <a asp-controller="Soru" asp-action="Index" class="btn btn-outline-primary">Aç</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Otomatik Sınav</h5>
+                    <p class="card-text text-muted">Kazanım ve zorluk dengesiyle rastgele sınav üretin.</p>
+                    <a asp-controller="Sinav" asp-action="Olustur" class="btn btn-outline-primary">Sınav oluştur</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Değerlendirme</h5>
+                    <p class="card-text text-muted">Açık uçlu cevaplar için yapay zekâ ön puanını inceleyin; tek tek ya da toplu onaylayın.</p>
+                    <a asp-controller="Degerlendirme" asp-action="Index" class="btn btn-outline-primary">Aç</a>
+                    <a asp-controller="Degerlendirme" asp-action="Toplu" class="btn btn-outline-secondary">Toplu</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Zorluk Analizi</h5>
+                    <p class="card-text text-muted">Öğrenci sonuçlarından soruların gerçek zorluğunu hesaplayın, yapay zekâ ile tahmin edin.</p>
+                    <a asp-controller="Zorluk" asp-action="Index" class="btn btn-outline-primary">Aç</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Kazanım Raporları</h5>
+                    <p class="card-text text-muted">Kazanım bazlı başarı, sınıf ve öğrenci raporları, grafikler, PDF / Excel.</p>
+                    <a asp-controller="Rapor" asp-action="Index" class="btn btn-outline-primary">Aç</a>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="text-center">
+        <p class="lead">Hoş geldin, @User.Identity.Name.</p>
+        <a asp-controller="SinavUygulama" asp-action="Index" class="btn btn-primary">Sınavlarım</a>
+    </div>
+}

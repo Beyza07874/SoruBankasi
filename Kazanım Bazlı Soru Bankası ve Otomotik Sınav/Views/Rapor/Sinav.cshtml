@@ -1,0 +1,150 @@
+@using SoruBankasi.Business
+@model SinavRaporu
+@{
+    var r = Model.Rapor;
+    ViewData["Title"] = Model.Sinav.Baslik + " – Kazanım Raporu";
+    string ozet = (string)ViewBag.Ozet;
+    bool ozetYapayZeka = (ViewBag.OzetYapayZeka as bool?) == true;
+    bool llmAyarli = (ViewBag.LlmAyarli as bool?) == true;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="mb-0">@Model.Sinav.Baslik – Kazanım Raporu</h2>
+        <p class="text-muted mb-0">
+            Teslim eden: <strong>@Model.TeslimEden</strong> ·
+            Puanı kesinleşen: <strong>@Model.Tamamlanan</strong> ·
+            Sınıf ortalaması: <strong>@(Model.SinifOrtalamasi?.ToString("0.#") ?? "-")</strong> / @Model.ToplamPuan
+        </p>
+    </div>
+    <div class="d-print-none d-flex flex-wrap gap-2">
+        <a asp-controller="Sinav" asp-action="Sonuclar" asp-route-id="@Model.Sinav.Id" class="btn btn-secondary">← Sonuçlar</a>
+        <a asp-action="Csv" asp-route-id="@Model.Sinav.Id" class="btn btn-outline-success">Excel (CSV) indir</a>
+        <a asp-action="Pdf" asp-route-id="@Model.Sinav.Id" class="btn btn-outline-danger">PDF indir</a>
+        <button type="button" class="btn btn-outline-primary" onclick="window.print()">Yazdır</button>
+    </div>
+</div>
+
+@if (TempData["Hata"] != null)
+{
+    <div class="alert alert-warning">@TempData["Hata"]</div>
+}
+
+@if (r.EksikVeri > 0)
+{
+    <div class="alert alert-warning">
+        <strong>Eksik veri:</strong> @r.EksikVeri açık uçlu cevap henüz onaylanmadığı için hesaba katılmadı.
+        Rapor, onaylanan cevaplarla sınırlıdır.
+        <a asp-controller="Degerlendirme" asp-action="Toplu" asp-route-sinavId="@Model.Sinav.Id" class="alert-link">Bekleyenleri değerlendir →</a>
+    </div>
+}
+
+<div class="card mb-3 border-info">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>
+            Değerlendirme ve öneriler
+            @if (ozetYapayZeka)
+            {
+                <span class="badge bg-info text-dark">Yapay zekâ</span>
+            }
+            else
+            {
+                <span class="badge bg-secondary">Kural tabanlı</span>
+            }
+        </span>
+        @if (llmAyarli && !r.BosMu)
+        {
+            <form asp-action="AiOzet" asp-route-id="@Model.Sinav.Id" method="post" class="d-print-none">
+                <button type="submit" class="btn btn-sm btn-outline-info">Yapay zekâ ile özet üret</button>
+            </form>
+        }
+    </div>
+    <div class="card-body">
+        <p class="mb-0" style="white-space: pre-wrap">@ozet</p>
+    </div>
+    @if (ozetYapayZeka)
+    {
+        <div class="card-footer small text-muted">
+            Yapay zekâya sadece kazanım kodları ve yüzdeler gönderildi, öğrenci adları gönderilmedi. Öneriyi kendi gözleminizle birlikte değerlendirin.
+        </div>
+    }
+</div>
+
+@if (r.BosMu)
+{
+    <p class="text-muted">Bu sınavda henüz kesinleşmiş sonuç yok.</p>
+}
+else
+{
+    <div class="card mb-3">
+        <div class="card-header">Kazanım bazlı başarı</div>
+        <div class="card-body">
+            <partial name="_KazanimGrafigi" model="new KazanimGrafikModeli(r.Kazanimlar)" />
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>Kazanım</th>
+                        <th>Ders</th>
+                        <th>Açıklama</th>
+                        <th class="text-end">Soru</th>
+                        <th class="text-end">Alınan / Alınabilecek</th>
+                        <th class="text-end">Başarı</th>
+                        <th>Düzey</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var k in r.Kazanimlar)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@k.Kod</td>
+                            <td>@k.Ders</td>
+                            <td class="small">@k.Aciklama</td>
+                            <td class="text-end">@k.SoruSayisi</td>
+                            <td class="text-end">@k.AlinanPuan.ToString("0.#") / @k.MaksimumPuan</td>
+                            <td class="text-end">%@(k.Yuzde?.ToString("0.#") ?? "-")</td>
+                            <td><span class="badge bg-@KazanimHesaplayici.Renk(k.Yuzde) @(KazanimHesaplayici.Renk(k.Yuzde) == "warning" ? "text-dark" : "")">@KazanimHesaplayici.Duzey(k.Yuzde)</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header">Öğrenci × kazanım (%)</div>
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>Öğrenci</th>
+                        @foreach (var k in r.Kazanimlar)
+                        {
+                            <th class="text-center small" title="@k.Aciklama">@k.Kod</th>
+                        }
+                        <th class="text-center">Genel</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in r.Ogrenciler)
+                    {
+                        <tr>
+                            <td>@o.OgrenciAdi</td>
+                            @foreach (var k in r.Kazanimlar)
+                            {
+                                var y = o.KazanimYuzdeleri.GetValueOrDefault(k.KazanimId);
+                                string renk = KazanimHesaplayici.Renk(y);
+                                <td class="isi-hucre @(y == null ? "text-muted" : $"bg-{renk}-subtle text-{renk}-emphasis")">@(y?.ToString("0") ?? "-")</td>
+                            }
+                            <td class="isi-hucre fw-semibold">@(o.GenelYuzde?.ToString("0") ?? "-")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer small text-muted">
+            Öğrencinin kazanım raporuna "Sonuçlar" sayfasındaki "Kazanım raporu" düğmesinden ulaşabilirsiniz.
+        </div>
+    </div>
+}

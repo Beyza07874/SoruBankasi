@@ -1,19 +1,26 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Kazanım_Bazlı_Soru_Bankası_ve_Otomotik_Sınav</title>
+    <title>@ViewData["Title"] - Soru Bankası</title>
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/Kazanım_Bazlı_Soru_Bankası_ve_Otomotik_Sınav.styles.css" asp-append-version="true" />
 </head>
 <body>
+    @{
+        // Menüde bulunulan sayfayı vurgula (14. hafta: kullanılabilirlik)
+        string aktifController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+        string Aktif(string controller) => aktifController == controller ? "active" : "";
+        string? AriaAktif(string controller) => aktifController == controller ? "page" : null;
+    }
+    <a class="visually-hidden-focusable" href="#icerik">İçeriğe geç</a>
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">Kazanım_Bazlı_Soru_Bankası_ve_Otomotik_Sınav</a>
+                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">Soru Bankası</a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
                         aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
@@ -21,25 +28,76 @@
                 <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
                     <ul class="navbar-nav flex-grow-1">
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Ana Sayfa</a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
+                        @* Rol tabanlı menü: öğretmen modülleri sadece öğretmene görünür.
+                           Asıl koruma Controller'daki [Authorize(Roles = "Ogretmen")] özelliğidir. *@
+                        @if (User.IsInRole(Roller.Ogretmen))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link text-dark @Aktif("Kazanim")" aria-current="@AriaAktif("Kazanim")" asp-controller="Kazanim" asp-action="Index">Kazanımlar</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark @Aktif("Soru")" aria-current="@AriaAktif("Soru")" asp-controller="Soru" asp-action="Index">Soru Bankası</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark @Aktif("Zorluk")" aria-current="@AriaAktif("Zorluk")" asp-controller="Zorluk" asp-action="Index">Zorluk Analizi</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark @Aktif("Sinav")" aria-current="@AriaAktif("Sinav")" asp-controller="Sinav" asp-action="Index">Sınavlar</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark @Aktif("Degerlendirme")" aria-current="@AriaAktif("Degerlendirme")" asp-controller="Degerlendirme" asp-action="Index">Değerlendirme</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark @Aktif("Rapor")" aria-current="@AriaAktif("Rapor")" asp-controller="Rapor" asp-action="Index">Raporlar</a>
+                            </li>
+                        }
+                        else if (User.IsInRole(Roller.Ogrenci))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link text-dark @Aktif("SinavUygulama")" aria-current="@AriaAktif("SinavUygulama")" asp-controller="SinavUygulama" asp-action="Index">Sınavlarım</a>
+                            </li>
+                        }
+                    </ul>
+                    <ul class="navbar-nav">
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li class="nav-item">
+                                <span class="navbar-text me-2 small">
+                                    @User.Identity.Name
+                                    <span class="badge bg-secondary">@(User.IsInRole(Roller.Ogretmen) ? "Öğretmen" : "Öğrenci")</span>
+                                </span>
+                            </li>
+                            <li class="nav-item">
+                                <form asp-controller="Hesap" asp-action="Cikis" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Çıkış</button>
+                                </form>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Hesap" asp-action="Giris">Giriş</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Hesap" asp-action="Kayit">Kayıt Ol</a>
+                            </li>
+                        }
                     </ul>
                 </div>
             </div>
         </nav>
     </header>
     <div class="container">
-        <main role="main" class="pb-3">
+        <main role="main" class="pb-3" id="icerik" tabindex="-1">
             @RenderBody()
         </main>
     </div>
 
     <footer class="border-top footer text-muted">
         <div class="container">
-            &copy; 2026 - Kazanım_Bazlı_Soru_Bankası_ve_Otomotik_Sınav - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            &copy; 2026 - Kazanım Bazlı Soru Bankası ve Otomatik Sınav · v1.0.0
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

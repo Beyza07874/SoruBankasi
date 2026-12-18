@@ -1,0 +1,109 @@
+@using SoruBankasi.Business
+@using SoruBankasi.Entities
+@model SoruFormu
+@{
+    var yeniMi = Model.Id == 0;
+    ViewData["Title"] = yeniMi ? "Yeni soru" : "Soruyu düzenle";
+    var kazanimlar = (List<Kazanim>)ViewBag.Kazanimlar;
+    var seciliKazanimlar = Model.KazanimIdler ?? new List<int>();
+    var siklar = Model.Siklar ?? new List<string?>();
+    bool coktanSecmeli = Model.Tip != SoruTipleri.AcikUclu;
+    string harfler = "ABCDE";
+}
+
+<h2>@ViewData["Title"]</h2>
+
+<form asp-action="@(yeniMi ? "Ekle" : "Duzenle")" method="post" style="max-width: 800px;">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <input type="hidden" name="Id" value="@Model.Id" />
+
+    <div class="mb-3">
+        <label class="form-label fw-semibold" for="Metin">Soru metni</label>
+        <textarea id="Metin" name="Metin" class="form-control" rows="3" maxlength="2000">@Model.Metin</textarea>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <label class="form-label fw-semibold d-block">Soru türü</label>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="Tip" id="tipCS" value="@SoruTipleri.CoktanSecmeli" checked="@coktanSecmeli" />
+                <label class="form-check-label" for="tipCS">Çoktan seçmeli</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="Tip" id="tipAU" value="@SoruTipleri.AcikUclu" checked="@(!coktanSecmeli)" />
+                <label class="form-check-label" for="tipAU">Açık uçlu</label>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label fw-semibold" for="Zorluk">Zorluk</label>
+            <select id="Zorluk" name="Zorluk" class="form-select">
+                <option value="1" selected="@(Model.Zorluk == 1)">Kolay</option>
+                <option value="2" selected="@(Model.Zorluk == 2)">Orta</option>
+                <option value="3" selected="@(Model.Zorluk == 3)">Zor</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- KAZANIM ETİKETLERİ (N-N): bir soru birden çok kazanımı ölçebilir -->
+    <div class="mb-3">
+        <label class="form-label fw-semibold">Kazanımlar <span class="text-muted small">(en az bir tane)</span></label>
+        <div class="border rounded p-2" style="max-height: 220px; overflow-y: auto;">
+            @foreach (var grup in kazanimlar.GroupBy(k => k.Ders))
+            {
+                <div class="small text-muted mt-1">@grup.Key</div>
+                @foreach (var k in grup)
+                {
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="KazanimIdler" value="@k.Id"
+                               id="kaz@(k.Id)" checked="@seciliKazanimlar.Contains(k.Id)" />
+                        <label class="form-check-label" for="kaz@(k.Id)"><strong>@k.Kod</strong> — @k.Aciklama</label>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    <!-- ÇOKTAN SEÇMELİ: şıklar -->
+    <div id="coktanSecmeliAlani" class="mb-3" style="@(coktanSecmeli ? "" : "display:none")">
+        <label class="form-label fw-semibold">Şıklar <span class="text-muted small">(en az 2; doğru olanı işaretleyin, boş kutular kaydedilmez)</span></label>
+        @for (int i = 0; i < SoruService.EnFazlaSik; i++)
+        {
+            string deger = i < siklar.Count ? siklar[i] ?? "" : "";
+            <div class="input-group mb-1">
+                <span class="input-group-text">
+                    <input class="form-check-input mt-0" type="radio" name="DogruSik" value="@i"
+                           checked="@(Model.DogruSik == i)" title="Doğru şık" />
+                </span>
+                <span class="input-group-text">@harfler[i])</span>
+                <input name="Siklar[@i]" value="@deger" class="form-control" maxlength="500" />
+            </div>
+        }
+    </div>
+
+    <!-- AÇIK UÇLU: anahtar noktalar -->
+    <div id="acikUcluAlani" class="mb-3" style="@(coktanSecmeli ? "display:none" : "")">
+        <label class="form-label fw-semibold" for="AnahtarNoktalar">Anahtar noktalar</label>
+        <textarea id="AnahtarNoktalar" name="AnahtarNoktalar" class="form-control" rows="2" maxlength="1000"
+                  placeholder="Beklenen cevabın ana noktaları, noktalı virgülle ayırın">@Model.AnahtarNoktalar</textarea>
+        <div class="form-text">
+            Her noktayı noktalı virgülle (;) ayırın, her nokta eşit puanlıdır. Örnek: <em>optik: ışık; mekanik: hareket ve kuvvet</em>.
+            Yapay zekâ ön değerlendirmesi bu noktalara göre puan önerir; nihai puanı siz verirsiniz.
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Kaydet</button>
+    <a asp-action="Index" class="btn btn-secondary">Vazgeç</a>
+</form>
+
+@section Scripts {
+    <script>
+        // Soru türü değişince ilgili alanı göster
+        document.querySelectorAll('input[name="Tip"]').forEach(function (r) {
+            r.addEventListener('change', function () {
+                var cs = document.getElementById('tipCS').checked;
+                document.getElementById('coktanSecmeliAlani').style.display = cs ? '' : 'none';
+                document.getElementById('acikUcluAlani').style.display = cs ? 'none' : '';
+            });
+        });
+    </script>
+}

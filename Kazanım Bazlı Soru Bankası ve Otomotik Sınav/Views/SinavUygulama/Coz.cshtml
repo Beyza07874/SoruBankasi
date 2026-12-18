@@ -1,0 +1,156 @@
+@using SoruBankasi.Business
+@using SoruBankasi.Entities
+@model Sonuc
+@{
+    var sinav = Model.Sinav;
+    ViewData["Title"] = sinav.Baslik;
+    var sorular = sinav.SinavSorular.OrderBy(ss => ss.SiraNo).ToList();
+    string harfler = "ABCDE";
+
+    // Kalan süre SUNUCUDA hesaplanır (öğrencinin bilgisayar saati yanlış olsa da doğru çalışır)
+    int kalanSaniye = (int)Math.Max(0, (SinavUygulamaService.BitisZamani(Model) - DateTime.Now).TotalSeconds);
+}
+
+<div class="sticky-top bg-white border-bottom py-2 mb-3 d-flex justify-content-between align-items-center">
+    <div>
+        <h4 class="mb-0">@sinav.Baslik</h4>
+        <small class="text-muted">@(User.Identity?.Name) · @sorular.Count soru · @sorular.Sum(s => s.Puan) puan</small>
+    </div>
+    <div class="text-end">
+        <span class="badge bg-primary fs-6" id="sayac">0 / @sorular.Count cevaplandı</span>
+        <span class="badge bg-dark fs-6 ms-1" id="sure">--:--</span>
+    </div>
+</div>
+
+<div class="alert alert-warning d-none" id="sureDolduMesaji" role="alert">
+    Süre doldu. Cevaplarınız otomatik olarak teslim ediliyor...
+</div>
+
+<form asp-action="Teslim" asp-route-id="@Model.Id" method="post" id="sinavFormu">
+    @foreach (var ss in sorular)
+    {
+        var soru = ss.Soru;
+        <div class="card mb-3 soru-karti">
+            <div class="card-body">
+                <p class="mb-2">
+                    <strong>@ss.SiraNo.</strong> @soru.Metin
+                    <span class="text-muted small">(@ss.Puan puan)</span>
+                </p>
+
+                @if (soru.Tip == SoruTipleri.CoktanSecmeli)
+                {
+                    var secenekler = soru.Secenekler.OrderBy(x => x.Id).ToList();
+                    for (int i = 0; i < secenekler.Count && i < harfler.Length; i++)
+                    {
+                        string elemanId = $"s{soru.Id}_{secenekler[i].Id}";
+                        <div class="form-check">
+                            <input class="form-check-input cevap" type="radio" id="@elemanId"
+                                   name="secim[@soru.Id]" value="@secenekler[i].Id" />
+                            <label class="form-check-label" for="@elemanId">@harfler[i]) @secenekler[i].Metin</label>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <textarea class="form-control cevap" name="acik[@soru.Id]" rows="5"
+                              maxlength="@SinavUygulamaService.AcikUcluEnFazlaKarakter"
+                              placeholder="Cevabınızı buraya yazın..."></textarea>
+                }
+            </div>
+        </div>
+    }
+
+    <button type="submit" class="btn btn-success btn-lg" id="teslimDugmesi">Sınavı bitir ve teslim et</button>
+</form>
+
+@section Scripts {
+    <script>
+        (function () {
+            const form = document.getElementById('sinavFormu');
+            const kartlar = document.querySelectorAll('.soru-karti');
+            const sayac = document.getElementById('sayac');
+            const sureEl = document.getElementById('sure');
+            const anahtar = 'sinav_cevaplari_' + @Model.Id;   // tarayıcıdaki taslak kaydının adı
+            let teslimEdiliyor = false;
+
+            // --- Kaç soru cevaplandı ---
+            function sayaciGuncelle() {
+                let n = 0;
+                kartlar.forEach(k => {
+                    const secili = k.querySelector('input[type=radio]:checked');
+                    const metin = k.querySelector('textarea');
+                    if (secili || (metin && metin.value.trim() !== '')) n++;
+                });
+                sayac.textContent = n + ' / ' + kartlar.length + ' cevaplandı';
+            }
+
+            // --- Taslak: sayfa yenilenir / tarayıcı kapanırsa cevaplar kaybolmasın (sadece bu tarayıcıda) ---
+            function taslakKaydet() {
+                const veri = {};
+                form.querySelectorAll('.cevap').forEach(e => {
+                    if (e.type === 'radio') { if (e.checked) veri[e.name] = e.value; }
+                    else veri[e.name] = e.value;
+                });
+                try { localStorage.setItem(anahtar, JSON.stringify(veri)); } catch (e) { }
+            }
+            function taslakYukle() {
+                let veri = null;
+                try { veri = JSON.parse(localStorage.getItem(anahtar) || 'null'); } catch (e) { }
+                if (!veri) return;
+                form.querySelectorAll('.cevap').forEach(e => {
+                    if (!(e.name in veri)) return;
+                    if (e.type === 'radio') e.checked = (veri[e.name] === e.value);
+                    else e.value = veri[e.name];
+                });
+            }
+
+            form.querySelectorAll('.cevap').forEach(e => {
+                e.addEventListener('input', () => { sayaciGuncelle(); taslakKaydet(); });
+                e.addEventListener('change', () => { sayaciGuncelle(); taslakKaydet(); });
+            });
+
+            // --- Teslim ---
+            form.addEventListener('submit', function (ev) {
+                if (!teslimEdiliyor) {
+                    const cevaplanan = parseInt(sayac.textContent);
+                    const mesaj = cevaplanan < kartlar.length
+                        ? 'Boş bıraktığınız sorular var. Yine de teslim etmek istiyor musunuz? Teslimden sonra değişiklik yapılamaz.'
+                        : 'Sınavı teslim etmek istediğinize emin misiniz? Teslimden sonra değişiklik yapılamaz.';
+                    if (!confirm(mesaj)) { ev.preventDefault(); return; }
+                }
+                teslimEdiliyor = true;
+                document.getElementById('teslimDugmesi').disabled = true;   // çift tıklama koruması
+                try { localStorage.removeItem(anahtar); } catch (e) { }
+            });
+
+            // --- Geri sayım: süre bitince otomatik teslim ---
+            let kalan = @kalanSaniye;
+            function sureyiGoster() {
+                const dk = Math.floor(kalan / 60), sn = kalan % 60;
+                sureEl.textContent = String(dk).padStart(2, '0') + ':' + String(sn).padStart(2, '0');
+                if (kalan <= 60) sureEl.classList.replace('bg-dark', 'bg-danger');
+            }
+            sureyiGoster();
+            const zamanlayici = setInterval(function () {
+                kalan--;
+                if (kalan <= 0) {
+                    clearInterval(zamanlayici);
+                    kalan = 0;
+                    sureyiGoster();
+                    teslimEdiliyor = true;
+                    // HATA DÜZELTMESİ (13. hafta): Burada önceden alert() vardı. alert, öğrenci "Tamam"a basana kadar
+                    // sayfayı durdurduğu için teslim gecikiyor ve sınav haksız yere "süre sonrası" sayılıyordu.
+                    // Artık mesaj sayfada gösteriliyor ve teslim hemen yapılıyor.
+                    const bilgi = document.getElementById('sureDolduMesaji');
+                    if (bilgi) bilgi.classList.remove('d-none');
+                    form.requestSubmit();
+                    return;
+                }
+                sureyiGoster();
+            }, 1000);
+
+            taslakYukle();
+            sayaciGuncelle();
+        })();
+    </script>
+}

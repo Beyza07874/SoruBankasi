@@ -3,4 +3,5 @@
   <Project Path="SoruBankasi.Business/SoruBankasi.Business.csproj" />
   <Project Path="SoruBankasi.Data/SoruBankasi.Data.csproj" />
   <Project Path="SoruBankasi.Entities/SoruBankasi.Entities.csproj" />
+  <Project Path="SoruBankasi.Tests/SoruBankasi.Tests.csproj" />
 </Solution>

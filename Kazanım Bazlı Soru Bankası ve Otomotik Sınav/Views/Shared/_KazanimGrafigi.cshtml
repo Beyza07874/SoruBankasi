@@ -1,0 +1,57 @@
+@using System.Globalization
+@using SoruBankasi.Business
+@model KazanimGrafikModeli
+@*
+    KAZANIM BAŞARI GRAFİĞİ (12. hafta) — yatay çubuk grafik, harici kütüphane olmadan (HTML + CSS)
+    Neden yatay çubuk? Kazanımlar KATEGORİDİR ve birbirleriyle karşılaştırılır; uzun kazanım kodları solda rahat okunur.
+    Pasta grafik kullanılmadı: kazanım yüzdelerinin toplamı 100 etmez, pasta grafik bu yüzden yanıltıcı olur.
+    Erişilebilirlik: değer sadece renkle değil, yazıyla da gösterilir (renk körü kullanıcılar için).
+    DİKKAT: CSS genişliği her zaman nokta ile yazılmalı (62.5%). Türkçe kültürde ToString() "62,5" üretir → CSS bozulur.
+*@
+@{
+    string Css(decimal? d) => Math.Clamp(d ?? 0, 0, 100).ToString("0.#", CultureInfo.InvariantCulture);
+}
+
+@if (Model.Kazanimlar.Count == 0)
+{
+    <p class="text-muted">Grafik için kesinleşmiş sonuç yok.</p>
+}
+else
+{
+    <div class="kazanim-grafik" role="list" aria-label="Kazanım başarı grafiği">
+        @foreach (var k in Model.Kazanimlar)
+        {
+            string renk = KazanimHesaplayici.Renk(k.Yuzde);
+            decimal? kars = Model.Karsilastirma?.GetValueOrDefault(k.KazanimId);
+            <div class="row g-2 align-items-center mb-2" role="listitem"
+                 aria-label="@k.Kod: yüzde @(k.Yuzde?.ToString("0.#") ?? "veri yok"), @KazanimHesaplayici.Duzey(k.Yuzde)">
+                <div class="col-4 col-md-2 small fw-semibold text-truncate" title="@k.Kod – @k.Aciklama">@k.Kod</div>
+                <div class="col">
+                    <div class="grafik-zemin">
+                        <div class="grafik-cubuk bg-@renk" style="width:@Css(k.Yuzde)%"></div>
+                        <span class="grafik-esik" style="left:50%" title="%50"></span>
+                        <span class="grafik-esik" style="left:70%" title="%70"></span>
+                        @if (kars != null)
+                        {
+                            <span class="grafik-karsilastirma" style="left:@Css(kars)%" title="@Model.KarsilastirmaAdi: %@kars.Value.ToString("0.#")"></span>
+                        }
+                    </div>
+                </div>
+                <div class="col-3 col-md-2 small text-end text-nowrap">
+                    <strong>%@(k.Yuzde?.ToString("0.#") ?? "-")</strong>
+                    <span class="text-muted d-none d-md-inline">· @KazanimHesaplayici.Duzey(k.Yuzde)</span>
+                </div>
+            </div>
+        }
+        <div class="small text-muted mt-1">
+            <span class="badge bg-success">≥ %70 kazanıldı</span>
+            <span class="badge bg-warning text-dark">%50–70 kısmen</span>
+            <span class="badge bg-danger">&lt; %50 kazanılamadı</span>
+            · Dikey ince çizgiler %50 ve %70 eşikleri.
+            @if (Model.Karsilastirma != null)
+            {
+                <span>· Siyah çizgi: @Model.KarsilastirmaAdi.</span>
+            }
+        </div>
+    </div>
+}

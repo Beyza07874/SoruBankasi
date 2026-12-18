@@ -1,0 +1,172 @@
+@using SoruBankasi.Business
+@using SoruBankasi.Entities
+@model List<TopluGrup>
+@{
+    ViewData["Title"] = "Toplu Değerlendirme";
+    int? sinavId = ViewBag.SinavId as int?;
+    var sinavlar = (List<BekleyenSinav>)ViewBag.Sinavlar;
+    int toplamCevap = Model.Sum(g => g.Cevaplar.Count);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="mb-0">Yarı Otomatik (Toplu) Değerlendirme</h2>
+    <a asp-action="Index" class="btn btn-secondary">← Tek tek değerlendirme</a>
+</div>
+
+@if (TempData["Mesaj"] != null)
+{
+    <div class="alert alert-success">@TempData["Mesaj"]</div>
+}
+@if (TempData["Hata"] is string hata)
+{
+    <div class="alert alert-warning">
+        <ul class="mb-0">
+            @foreach (var h in hata.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                <li>@h</li>
+            }
+        </ul>
+    </div>
+}
+
+<div class="alert alert-light border small">
+    Aynı soruya verilen bütün cevaplar alt alta listelenir. Puan kutularında <strong>yapay zekâ önerisi</strong> hazır yazılıdır;
+    katılmadığınız puanı değiştirin, onaylamak istediklerinizi işaretleyip <strong>Seçilenleri onayla</strong>'ya basın.
+    Uyarılı (⚠) cevaplar varsayılan olarak <strong>işaretsiz</strong> gelir: onları okuyarak karar verin.
+    Onaylamadığınız hiçbir puan öğrencinin notuna yansımaz.
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-6">
+        <label class="visually-hidden" for="sinavId">Sınav</label>
+        <select id="sinavId" name="sinavId" class="form-select" onchange="this.form.submit()">
+            <option value="">Bütün sınavlar (@sinavlar.Sum(s => s.BekleyenSayisi) bekleyen)</option>
+            @foreach (var s in sinavlar)
+            {
+                <option value="@s.SinavId" selected="@(sinavId == s.SinavId)">@s.Baslik (@s.BekleyenSayisi bekleyen)</option>
+            }
+        </select>
+    </div>
+    <noscript><div class="col-auto"><button class="btn btn-outline-secondary">Filtrele</button></div></noscript>
+</form>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">Onay bekleyen açık uçlu cevap yok. 🎉</p>
+}
+else
+{
+    <form asp-action="TopluOnayla" method="post" id="topluForm">
+        <input type="hidden" name="sinavId" value="@sinavId" />
+
+        @foreach (var g in Model)
+        {
+            string grupId = $"grup-{g.Sinav.Id}-{g.Soru.Id}";
+            <div class="card mb-3">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div>
+                            <div class="small text-muted">@g.Sinav.Baslik · @g.Cevaplar.Count cevap · @g.MaksimumPuan puan</div>
+                            <div class="fw-semibold">@g.Soru.Metin</div>
+                        </div>
+                        <div class="form-check text-nowrap">
+                            <input class="form-check-input grup-sec" type="checkbox" id="@grupId" data-grup="@grupId" />
+                            <label class="form-check-label small" for="@grupId">Hepsini seç</label>
+                        </div>
+                    </div>
+                    @if (g.AnahtarNoktalar.Count > 0)
+                    {
+                        <div class="small mt-1">
+                            <span class="text-muted">Anahtar noktalar:</span>
+                            @for (int i = 0; i < g.AnahtarNoktalar.Count; i++)
+                            {
+                                <span class="badge text-bg-light border">@(i + 1). @g.AnahtarNoktalar[i]</span>
+                            }
+                        </div>
+                    }
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th style="width:2.5rem"><span class="visually-hidden">Seç</span></th>
+                                <th style="width:14%">Öğrenci</th>
+                                <th>Cevap</th>
+                                <th style="width:9%" class="text-center">AI</th>
+                                <th style="width:10%">Puan</th>
+                                <th style="width:2.5rem"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in g.Cevaplar)
+                            {
+                                var karsilanan = AnahtarNoktaPuanlayici.SiralariOku(c.AiKarsilananNoktalar);
+                                bool uyarili = !string.IsNullOrEmpty(c.AiUyari) && c.AiKaynak == AiKaynaklari.Llm;   // Tutarsızlık uyarısı
+                                bool oneriVar = c.AiOnPuan != null;
+                                string kutuId = $"sec-{c.Id}";
+                                <tr class="@(uyarili ? "table-warning" : "")">
+                                    <td>
+                                        <input class="form-check-input @grupId" type="checkbox" name="secilen" value="@c.Id" id="@kutuId"
+                                               checked="@(oneriVar && !uyarili)" aria-label="@c.Sonuc.Ogrenci.AdSoyad cevabını seç" />
+                                    </td>
+                                    <td class="small"><label for="@kutuId">@c.Sonuc.Ogrenci.AdSoyad</label></td>
+                                    <td class="small">
+                                        <div style="white-space: pre-wrap; max-height: 9rem; overflow:auto">@c.VerilenCevap</div>
+                                        @if (karsilanan.Count > 0)
+                                        {
+                                            <div class="text-success">✅ Karşılanan nokta: @string.Join(", ", karsilanan.OrderBy(x => x))</div>
+                                        }
+                                        @if (!string.IsNullOrEmpty(c.AiUyari))
+                                        {
+                                            <div class="text-warning-emphasis">⚠ @c.AiUyari</div>
+                                        }
+                                    </td>
+                                    <td class="text-center text-nowrap">
+                                        @(c.AiOnPuan?.ToString("0.#") ?? "-")
+                                        @if (c.AiKaynak == AiKaynaklari.Llm)
+                                        {
+                                            <span class="badge bg-info text-dark">LLM</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <label class="visually-hidden" for="puan-@c.Id">Puan</label>
+                                        <input class="form-control form-control-sm" type="number" id="puan-@c.Id" name="puan[@c.Id]"
+                                               min="0" max="@g.MaksimumPuan" step="1"
+                                               value="@(c.AiOnPuan == null ? "" : Math.Round(c.AiOnPuan.Value).ToString("0"))" />
+                                    </td>
+                                    <td>
+                                        <a asp-action="Incele" asp-route-id="@c.Id" class="btn btn-sm btn-link p-0" title="Ayrıntılı incele">🔍</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        <div class="position-sticky bottom-0 bg-white border-top py-2 d-flex align-items-center gap-3">
+            <button type="submit" class="btn btn-success">Seçilenleri onayla</button>
+            <span class="small text-muted"><span id="seciliSayi">0</span> / @toplamCevap cevap seçili</span>
+        </div>
+    </form>
+}
+
+@section Scripts {
+    <script>
+        // "Hepsini seç" kutusu ve seçili sayaç (JavaScript kapalıysa form yine çalışır)
+        (function () {
+            const form = document.getElementById('topluForm');
+            if (!form) return;
+            const sayac = document.getElementById('seciliSayi');
+            const say = () => sayac.textContent = form.querySelectorAll('input[name="secilen"]:checked').length;
+
+            form.querySelectorAll('.grup-sec').forEach(k => k.addEventListener('change', () => {
+                form.querySelectorAll('input.' + k.dataset.grup).forEach(x => x.checked = k.checked);
+                say();
+            }));
+            form.addEventListener('change', say);
+            say();
+        })();
+    </script>
+}

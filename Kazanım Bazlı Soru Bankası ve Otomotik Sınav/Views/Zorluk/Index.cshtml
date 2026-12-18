@@ -1,0 +1,171 @@
+@using SoruBankasi.Business
+@using SoruBankasi.Entities
+@model List<Soru>
+@{
+    ViewData["Title"] = "Zorluk Analizi";
+    bool llmAyarli = (ViewBag.LlmAyarli as bool?) == true;
+    var dogrulama = (TahminDogrulama)ViewBag.Dogrulama;
+    string[] zorlukAdlari = { "-", "Kolay", "Orta", "Zor" };
+    string Ad(int? z) => z is >= 1 and <= 3 ? zorlukAdlari[z.Value] : "-";
+
+    int analizli = Model.Count(s => s.TahminiZorluk != null);
+    int veriyeDayali = Model.Count(s => s.ZorlukTahminKaynagi == ZorlukKaynaklari.GecmisVeri);
+    int uyumsuzVeri = Model.Count(s => s.ZorlukTahminKaynagi == ZorlukKaynaklari.GecmisVeri && s.TahminiZorluk != s.Zorluk);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="mb-0">Soru Zorluk Analizi</h2>
+    <div class="d-flex gap-2">
+        <form asp-action="Analiz" method="post">
+            <button type="submit" class="btn btn-primary">Analizi çalıştır</button>
+        </form>
+        @if (uyumsuzVeri > 0)
+        {
+            <form asp-action="VeriyeDayalilariUygula" method="post"
+                  onsubmit="return confirm('Geçmiş veriye dayanan @uyumsuzVeri sorunun zorluğu güncellenecek. Devam edilsin mi?');">
+                <button type="submit" class="btn btn-success">Veriye dayalı @uyumsuzVeri tahmini bankaya uygula</button>
+            </form>
+        }
+    </div>
+</div>
+
+@if (TempData["Mesaj"] != null)
+{
+    <div class="alert alert-info">@TempData["Mesaj"]</div>
+}
+@if (TempData["Hata"] != null)
+{
+    <div class="alert alert-danger">@TempData["Hata"]</div>
+}
+@if (TempData["Uyarilar"] is string uyarilar)
+{
+    <div class="alert alert-warning">
+        <ul class="mb-0">
+            @foreach (var u in uyarilar.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                <li>@u</li>
+            }
+        </ul>
+    </div>
+}
+
+<div class="alert alert-light border small">
+    <strong>Nasıl çalışır?</strong>
+    Soru en az @MaddeAnalizi.EnAzVeri kez kesin puanla cevaplandıysa zorluk <strong>geçmiş veriden</strong> hesaplanır:
+    güçlük indeksi <em>p</em> = öğrencilerin o sorudaki ortalama başarısı
+    (p ≥ @MaddeAnalizi.KolayEsigi.ToString("0.00") kolay, p &lt; @MaddeAnalizi.ZorEsigi.ToString("0.00") zor).
+    Ayırt edicilik <em>r</em> = sınavda en başarılı %27'nin bu sorudaki başarısı − en başarısız %27'ninki (en az @MaddeAnalizi.AyirtEdicilikIcinEnAzVeri öğrenci gerekir).
+    Veri yetersizse @(llmAyarli ? "yapay zekâ sorunun metnine bakarak" : "basit bir kural (metin uzunluğu, şık / anahtar nokta sayısı) ile") tahmin edilir.
+    Tahminler sadece <strong>öneridir</strong>; "Uygula" demediğiniz sürece sorunun zorluğu değişmez.
+    @if (!llmAyarli)
+    {
+        <br /><span class="text-warning-emphasis">Yapay zekâ API anahtarı tanımlı değil.</span>
+    }
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-sm-4">
+        <div class="card text-center"><div class="card-body py-2">
+            <div class="fs-4">@analizli / @Model.Count</div><div class="small text-muted">tahmini olan soru</div>
+        </div></div>
+    </div>
+    <div class="col-sm-4">
+        <div class="card text-center"><div class="card-body py-2">
+            <div class="fs-4">@veriyeDayali</div><div class="small text-muted">geçmiş veriye dayalı tahmin</div>
+        </div></div>
+    </div>
+    <div class="col-sm-4">
+        <div class="card text-center"><div class="card-body py-2">
+            <div class="fs-4">@(dogrulama.Oran == null ? "-" : "%" + dogrulama.Oran)</div>
+            <div class="small text-muted" title="Önce yapay zekâ ile tahmin edilip sonradan yeterli veri biriken sorularda, AI tahmini ile veriden çıkan zorluğun aynı olma oranı">
+                AI tahmini isabeti (@dogrulama.Tutan / @dogrulama.Karsilastirilan soru)
+            </div>
+        </div></div>
+    </div>
+</div>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">Soru bankanız boş.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th style="width:35%">Soru</th>
+                    <th>Kazanım</th>
+                    <th class="text-center">Mevcut</th>
+                    <th class="text-center">Tahmin</th>
+                    <th class="text-end" title="Güçlük indeksi: ortalama başarı oranı">p</th>
+                    <th class="text-end" title="Ayırt edicilik indeksi">r</th>
+                    <th class="text-end" title="Hesapta kullanılan kesin cevap sayısı">n</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model)
+                {
+                    bool farkli = s.TahminiZorluk != null && s.TahminiZorluk != s.Zorluk;
+                    <tr class="@(farkli ? "table-warning" : "")">
+                        <td class="text-muted">@s.Id</td>
+                        <td class="small">
+                            @(s.Metin.Length > 90 ? s.Metin[..90] + "…" : s.Metin)
+                            @if (!string.IsNullOrEmpty(s.ZorlukTahminGerekcesi))
+                            {
+                                <div class="text-muted fst-italic">@s.ZorlukTahminGerekcesi</div>
+                            }
+                        </td>
+                        <td class="small">@string.Join(", ", s.SoruKazanimlar.Select(sk => sk.Kazanim.Kod))</td>
+                        <td class="text-center">@Ad(s.Zorluk)</td>
+                        <td class="text-center text-nowrap">
+                            @Ad(s.TahminiZorluk)
+                            @if (s.ZorlukTahminKaynagi == ZorlukKaynaklari.GecmisVeri)
+                            {
+                                <span class="badge bg-success" title="Öğrenci cevaplarından hesaplandı">veri</span>
+                            }
+                            else if (s.ZorlukTahminKaynagi == ZorlukKaynaklari.Llm)
+                            {
+                                <span class="badge bg-info text-dark" title="Yapay zekâ tahmini">AI</span>
+                            }
+                            else if (s.ZorlukTahminKaynagi == ZorlukKaynaklari.Kural)
+                            {
+                                <span class="badge bg-secondary" title="Basit kural ile tahmin">kural</span>
+                            }
+                        </td>
+                        <td class="text-end">@(s.GuclukIndeksi?.ToString("0.00") ?? "-")</td>
+                        <td class="text-end">
+                            @if (s.AyirtEdicilikIndeksi != null)
+                            {
+                                <span class="@(s.AyirtEdicilikIndeksi < 0.20m ? "text-danger fw-semibold" : "")"
+                                      title="@MaddeAnalizi.AyirtEdicilikYorumu(s.AyirtEdicilikIndeksi)">@s.AyirtEdicilikIndeksi.Value.ToString("0.00")</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">-</span>
+                            }
+                        </td>
+                        <td class="text-end">@s.ZorlukVeriSayisi</td>
+                        <td class="text-end text-nowrap">
+                            @if (farkli)
+                            {
+                                <form asp-action="Uygula" asp-route-id="@s.Id" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-success" title="Tahmini zorluğu sorunun zorluğu yap">Uygula</button>
+                                </form>
+                            }
+                            @if (llmAyarli && s.ZorlukTahminKaynagi != ZorlukKaynaklari.GecmisVeri)
+                            {
+                                <form asp-action="AiTahmin" asp-route-id="@s.Id" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-info" title="Yapay zekâya yeniden sor">AI</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="small text-muted">Sarı satırlar: tahmin, sorunun şu anki zorluğundan farklı. r değeri 0,20'nin altındaki (kırmızı) sorular öğrencileri iyi ayırt etmiyor; soru metnini veya şıkları gözden geçirin.</p>
+}

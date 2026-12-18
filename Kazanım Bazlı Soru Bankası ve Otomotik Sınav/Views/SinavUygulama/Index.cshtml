@@ -1,0 +1,81 @@
+@using SoruBankasi.Business
+@using SoruBankasi.Entities
+@model List<OgrenciSinavSatiri>
+@{
+    ViewData["Title"] = "Sınavlarım";
+}
+
+<h2 class="mb-3">Sınavlarım</h2>
+
+@if (TempData["Mesaj"] != null)
+{
+    <div class="alert alert-info">@TempData["Mesaj"]</div>
+}
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">Henüz yayımlanmış bir sınav yok.</p>
+}
+else
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Sınav</th>
+                <th>Tarih</th>
+                <th>Süre</th>
+                <th>Soru</th>
+                <th>Durum</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var satir in Model)
+            {
+                var s = satir.Sinav;
+                var sonuc = satir.Sonuc;
+                <tr>
+                    <td>@s.Baslik</td>
+                    <td>@s.Tarih.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>@s.SureDk dk</td>
+                    <td>@satir.SoruSayisi</td>
+                    <td>
+                        @if (sonuc == null)
+                        {
+                            <span class="badge bg-secondary">Girilmedi</span>
+                        }
+                        else if (sonuc.Durum == SonucDurumlari.DevamEdiyor)
+                        {
+                            <span class="badge bg-primary">Devam ediyor</span>
+                        }
+                        else if (sonuc.Durum == SonucDurumlari.OnayBekliyor)
+                        {
+                            <span class="badge bg-warning text-dark">Değerlendiriliyor</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success">Puan: @sonuc.ToplamPuan.ToString("0.##")</span>
+                        }
+                    </td>
+                    <td class="text-end text-nowrap">
+                        @if (sonuc == null)
+                        {
+                            <form asp-action="Baslat" asp-route-id="@s.Id" method="post" class="d-inline"
+                                  onsubmit="return confirm('Sınav başlasın mı? Süre (@s.SureDk dk) hemen işlemeye başlar ve sınava sadece bir kez girebilirsiniz.');">
+                                <button type="submit" class="btn btn-sm btn-success">Sınava başla</button>
+                            </form>
+                        }
+                        else if (sonuc.TeslimTarihi == null)
+                        {
+                            <a asp-action="Coz" asp-route-id="@sonuc.Id" class="btn btn-sm btn-primary">Devam et</a>
+                        }
+                        else
+                        {
+                            <a asp-action="Sonuc" asp-route-id="@sonuc.Id" class="btn btn-sm btn-outline-primary">Sonucu gör</a>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

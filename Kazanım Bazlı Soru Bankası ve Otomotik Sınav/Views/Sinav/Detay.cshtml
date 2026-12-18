@@ -1,0 +1,94 @@
+@using SoruBankasi.Entities
+@model Sinav
+@{
+    ViewData["Title"] = Model.Baslik;
+    var sorular = Model.SinavSorular.OrderBy(ss => ss.SiraNo).ToList();
+    string[] zorlukAdlari = { "", "Kolay", "Orta", "Zor" };
+    string harfler = "ABCDE";
+
+    // Dağılım özetleri (sınavın dengeli olduğunu göstermek için)
+    var zorlukDagilimi = sorular.GroupBy(ss => ss.Soru.Zorluk).OrderBy(g => g.Key)
+        .Select(g => $"{zorlukAdlari[Math.Clamp(g.Key, 0, 3)]}: {g.Count()}");
+    var kazanimDagilimi = sorular.SelectMany(ss => ss.Soru.SoruKazanimlar.Select(sk => sk.Kazanim.Kod))
+        .GroupBy(kod => kod).OrderBy(g => g.Key)
+        .Select(g => $"{g.Key}: {g.Count()}");
+}
+
+<div class="d-print-none mb-3 d-flex gap-2">
+    <a asp-action="Index" class="btn btn-secondary">← Sınavlar</a>
+    <button type="button" class="btn btn-outline-primary" onclick="window.print()">Yazdır</button>
+    <button type="button" class="btn btn-outline-success" id="anahtarDugmesi">Cevap anahtarını göster</button>
+    <a asp-action="Pdf" asp-route-id="@Model.Id" class="btn btn-danger">PDF indir</a>
+    <a asp-action="Pdf" asp-route-id="@Model.Id" asp-route-anahtar="true" class="btn btn-outline-danger">PDF (cevap anahtarlı)</a>
+    <a asp-action="Sonuclar" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Öğrenci sonuçları</a>
+    <a asp-controller="Rapor" asp-action="Sinav" asp-route-id="@Model.Id" class="btn btn-outline-info">Kazanım raporu</a>
+</div>
+
+@if (TempData["Mesaj"] != null)
+{
+    <div class="alert alert-info d-print-none">@TempData["Mesaj"]</div>
+}
+
+<div class="border rounded p-4">
+    <h3 class="text-center">@Model.Baslik</h3>
+    <p class="text-center text-muted mb-1">
+        Tarih: @Model.Tarih.ToString("dd.MM.yyyy HH:mm") · Süre: @Model.SureDk dk ·
+        @sorular.Count soru · Toplam: @sorular.Sum(ss => ss.Puan) puan
+    </p>
+    <p class="text-center small text-muted d-print-none">
+        Zorluk → @string.Join(", ", zorlukDagilimi) &nbsp;|&nbsp; Kazanım → @string.Join(", ", kazanimDagilimi) &nbsp;|&nbsp; Tohum: <code>@Model.Tohum</code>
+    </p>
+    <hr />
+
+    @foreach (var ss in sorular)
+    {
+        var soru = ss.Soru;
+        <div class="mb-4">
+            <div>
+                <strong>@ss.SiraNo.</strong> @soru.Metin
+                <span class="text-muted small">(@ss.Puan puan)</span>
+                <span class="d-print-none">
+                    @foreach (var sk in soru.SoruKazanimlar)
+                    {
+                        <span class="badge bg-info text-dark" title="@sk.Kazanim.Aciklama">@sk.Kazanim.Kod</span>
+                    }
+                    <span class="badge bg-light text-dark border">@(zorlukAdlari[Math.Clamp(soru.Zorluk, 0, 3)])</span>
+                </span>
+            </div>
+
+            @if (soru.Tip == SoruTipleri.CoktanSecmeli)
+            {
+                var secenekler = soru.Secenekler.OrderBy(x => x.Id).ToList();
+                <div class="ms-4 mt-1">
+                    @for (int i = 0; i < secenekler.Count && i < harfler.Length; i++)
+                    {
+                        <div class="@(secenekler[i].DogruMu ? "dogru-sik" : "")">@harfler[i]) @secenekler[i].Metin</div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="ms-4 mt-2 border-bottom" style="height: 90px;"></div>
+                <div class="ms-4 small text-muted cevap-anahtari" style="display:none">Anahtar noktalar: @soru.AnahtarNoktalar</div>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        // Cevap anahtarı: doğru şıkları yeşil yapar, açık uçlu sorularda anahtar noktaları gösterir
+        var acik = false;
+        document.getElementById('anahtarDugmesi').addEventListener('click', function () {
+            acik = !acik;
+            document.querySelectorAll('.dogru-sik').forEach(function (e) {
+                e.classList.toggle('text-success', acik);
+                e.classList.toggle('fw-bold', acik);
+            });
+            document.querySelectorAll('.cevap-anahtari').forEach(function (e) {
+                e.style.display = acik ? '' : 'none';
+            });
+            this.textContent = acik ? 'Cevap anahtarını gizle' : 'Cevap anahtarını göster';
+        });
+    </script>
+}

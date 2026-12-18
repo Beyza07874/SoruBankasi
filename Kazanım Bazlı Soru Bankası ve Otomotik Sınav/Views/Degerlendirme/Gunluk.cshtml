@@ -1,0 +1,63 @@
+@using SoruBankasi.Entities
+@model List<AiKullanimKaydi>
+@{
+    ViewData["Title"] = "AI Kullanım Günlüğü";
+    bool llmAyarli = (ViewBag.LlmAyarli as bool?) == true;
+}
+
+<h2>Yapay zekâ kullanım günlüğü</h2>
+<p class="text-muted">
+    Uygulamanın yapay zekâ API'sine yaptığı son 100 çağrı. Model: <code>@ViewBag.ModelAdi</code> ·
+    API anahtarı: @(llmAyarli ? "tanımlı" : "tanımlı değil (anahtar kelime yöntemi kullanılıyor)")
+</p>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">Henüz kayıt yok.</p>
+}
+else
+{
+    <table class="table table-sm align-middle">
+        <thead>
+            <tr>
+                <th>Tarih</th>
+                <th>İşlem</th>
+                <th>Model</th>
+                <th>Sonuç</th>
+                <th>Süre</th>
+                <th>Detay</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var k in Model)
+            {
+                <tr>
+                    <td class="text-nowrap">@k.Tarih.ToString("dd.MM.yyyy HH:mm:ss")</td>
+                    <td>@k.Islem</td>
+                    <td>@k.Model</td>
+                    <td>
+                        @if (k.Basarili)
+                        {
+                            <span class="badge bg-success">Başarılı</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-danger">Hata</span>
+                            <div class="small text-danger">@k.HataMesaji</div>
+                        }
+                    </td>
+                    <td>@k.SureMs ms</td>
+                    <td>
+                        <details>
+                            <summary>Göster</summary>
+                            <div class="small"><strong>Gönderilen istem:</strong><pre style="white-space: pre-wrap">@k.Istem</pre></div>
+                            <div class="small"><strong>Gelen yanıt:</strong><pre style="white-space: pre-wrap">@k.Yanit</pre></div>
+                        </details>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<a asp-action="Index" class="btn btn-link">← Değerlendirmeye dön</a>

@@ -1,0 +1,92 @@
+@using SoruBankasi.Entities
+@model List<Cevap>
+@{
+    ViewData["Title"] = "Açık Uçlu Değerlendirme";
+    bool tumu = (ViewBag.Tumu as bool?) == true;
+    bool llmAyarli = (ViewBag.LlmAyarli as bool?) == true;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Açık Uçlu Cevaplar – AI Ön Değerlendirme</h2>
+    <div class="text-nowrap">
+        <a asp-action="Toplu" class="btn btn-sm btn-success">Toplu değerlendirme</a>
+        <a asp-action="Gunluk" class="btn btn-sm btn-outline-secondary">AI kullanım günlüğü</a>
+        @if (tumu)
+        {
+            <a asp-action="Index" class="btn btn-sm btn-outline-primary">Sadece onay bekleyenler</a>
+        }
+        else
+        {
+            <a asp-action="Index" asp-route-tumu="true" class="btn btn-sm btn-outline-primary">Onaylananlar dahil</a>
+        }
+    </div>
+</div>
+
+<div class="alert alert-light border small">
+    Yapay zekânın verdiği puan yalnızca <strong>öneridir</strong>; siz onaylayana kadar öğrencinin notuna yansımaz ve öğrenci göremez.
+    @if (!llmAyarli)
+    {
+        <br /><span class="text-warning-emphasis">Yapay zekâ API anahtarı tanımlı değil: öneriler anahtar kelime eşleştirmesiyle üretiliyor.</span>
+    }
+</div>
+
+@if (TempData["Mesaj"] != null)
+{
+    <div class="alert alert-success">@TempData["Mesaj"]</div>
+}
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">@(tumu ? "Henüz açık uçlu cevap yok." : "Onay bekleyen cevap yok.")</p>
+}
+else
+{
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Sınav</th>
+                <th>Öğrenci</th>
+                <th>Soru</th>
+                <th>AI önerisi</th>
+                <th>Durum</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var c in Model)
+            {
+                <tr>
+                    <td>@c.Sonuc.Sinav.Baslik</td>
+                    <td>@c.Sonuc.Ogrenci.AdSoyad</td>
+                    <td class="small">@(c.Soru.Metin.Length > 70 ? c.Soru.Metin[..70] + "…" : c.Soru.Metin)</td>
+                    <td class="text-nowrap">
+                        @(c.AiOnPuan?.ToString("0.##") ?? "-")
+                        @if (c.AiKaynak == AiKaynaklari.Llm)
+                        {
+                            <span class="badge bg-info text-dark">LLM</span>
+                        }
+                        else if (c.AiKaynak == AiKaynaklari.AnahtarKelime)
+                        {
+                            <span class="badge bg-secondary">anahtar kelime</span>
+                        }
+                        @if (!string.IsNullOrEmpty(c.AiUyari))
+                        {
+                            <span class="badge bg-warning text-dark" title="@c.AiUyari">⚠</span>
+                        }
+                    </td>
+                    <td>
+                        @if (c.OgretmenOnayladi)
+                        {
+                            <span class="badge bg-success">Onaylandı: @(c.Puan?.ToString("0.##"))</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning text-dark">Onay bekliyor</span>
+                        }
+                    </td>
+                    <td class="text-end"><a asp-action="Incele" asp-route-id="@c.Id" class="btn btn-sm btn-primary">İncele</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

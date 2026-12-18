@@ -1,0 +1,127 @@
+@using SoruBankasi.Business
+@using SoruBankasi.Entities
+@model CevapIncelemesi
+@{
+    var c = Model.Cevap;
+    ViewData["Title"] = "Cevabı İncele";
+    var karsilanan = AnahtarNoktaPuanlayici.SiralariOku(c.AiKarsilananNoktalar);
+    // Puan kutusuna önce AI önerisi yazılı gelir (öğretmen değiştirebilir)
+    int varsayilanPuan = (int)Math.Round(c.AiOnPuan ?? 0);
+}
+
+@if (TempData["Hata"] != null)
+{
+    <div class="alert alert-danger">@TempData["Hata"]</div>
+}
+@if (TempData["Mesaj"] != null)
+{
+    <div class="alert alert-info">@TempData["Mesaj"]</div>
+}
+
+<h2>Açık uçlu cevap – ön değerlendirme</h2>
+<p class="text-muted">
+    @c.Sonuc.Sinav.Baslik · Öğrenci: <strong>@c.Sonuc.Ogrenci.AdSoyad</strong> ·
+    Kaynak: @(c.AiKaynak == AiKaynaklari.Llm ? "Yapay zekâ (LLM)" : "Anahtar kelime eşleştirme")
+    @if (c.AiTarihi != null)
+    {
+        <span>· @c.AiTarihi.Value.ToString("dd.MM.yyyy HH:mm")</span>
+    }
+</p>
+
+@if (!string.IsNullOrEmpty(c.AiUyari))
+{
+    <div class="alert alert-warning">⚠ @c.AiUyari</div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card mb-3">
+            <div class="card-header">Soru (@Model.MaksimumPuan puan)</div>
+            <div class="card-body">@c.Soru.Metin</div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header">Öğrencinin cevabı</div>
+            <div class="card-body" style="white-space: pre-wrap">@c.VerilenCevap</div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header">Anahtar noktalar (rubrik) – her biri eşit puanlı</div>
+            <ul class="list-group list-group-flush">
+                @if (Model.AnahtarNoktalar.Count == 0)
+                {
+                    <li class="list-group-item text-muted">Bu soruda anahtar nokta tanımlı değil.</li>
+                }
+                @for (int i = 0; i < Model.AnahtarNoktalar.Count; i++)
+                {
+                    bool tamam = karsilanan.Contains(i + 1);
+                    <li class="list-group-item">
+                        @(tamam ? "✅" : "❌") @Model.AnahtarNoktalar[i]
+                    </li>
+                }
+            </ul>
+            <div class="card-footer small text-muted">
+                ✅ / ❌ yapay zekânın (veya anahtar kelime kontrolünün) kararıdır; son söz sizindir.
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card mb-3 border-info">
+            <div class="card-header">AI önerisi</div>
+            <div class="card-body">
+                <p class="fs-3 mb-1">@(c.AiOnPuan?.ToString("0.##") ?? "-") <small class="fs-6 text-muted">/ @Model.MaksimumPuan</small></p>
+                @if (c.AiKaynak == AiKaynaklari.Llm && c.AiKuralPuani != null)
+                {
+                    <p class="small text-muted mb-2">Anahtar kelime kontrolü: @c.AiKuralPuani.Value.ToString("0.##") / @Model.MaksimumPuan</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(c.AiGeriBildirim))
+                {
+                    <p class="mb-0"><strong>Geri bildirim önerisi:</strong> @c.AiGeriBildirim</p>
+                }
+            </div>
+        </div>
+
+        @if (c.OgretmenOnayladi)
+        {
+            <div class="alert alert-success">
+                <strong>Onaylandı.</strong> Kesin puan: @(c.Puan?.ToString("0.##")) / @Model.MaksimumPuan
+                (@(c.OnayTarihi?.ToString("dd.MM.yyyy HH:mm")))
+                @if (!string.IsNullOrWhiteSpace(c.OgretmenNotu))
+                {
+                    <br /><span>Not: @c.OgretmenNotu</span>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="card border-success">
+                <div class="card-header">Öğretmen kararı</div>
+                <div class="card-body">
+                    <form asp-action="Onayla" asp-route-id="@c.Id" method="post">
+                        <div class="mb-2">
+                            <label class="form-label" for="puan">Kesin puan (0 – @Model.MaksimumPuan)</label>
+                            <input class="form-control" type="number" id="puan" name="puan" step="1"
+                                   min="0" max="@Model.MaksimumPuan" value="@varsayilanPuan" required />
+                            <div class="form-text">AI önerisi hazır yazılı geldi; katılmıyorsanız değiştirin.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="ogretmenNotu">Öğrenciye not (isteğe bağlı)</label>
+                            <textarea class="form-control" id="ogretmenNotu" name="ogretmenNotu" rows="3" maxlength="1000">@c.AiGeriBildirim</textarea>
+                        </div>
+                        <button type="submit" class="btn btn-success">Onayla ve puanı kesinleştir</button>
+                    </form>
+
+                    <form asp-action="YenidenDegerlendir" asp-route-id="@c.Id" method="post" class="mt-2">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Yeniden değerlendir (AI)</button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="mt-3">
+    <a asp-action="Index" class="btn btn-link">← Listeye dön</a>
+    <a asp-controller="SinavUygulama" asp-action="Sonuc" asp-route-id="@c.SonucId" class="btn btn-link">Öğrencinin tüm cevapları</a>
+</div>

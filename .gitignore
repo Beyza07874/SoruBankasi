@@ -361,3 +361,17 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# ---- Proje özel ----
+# TEMIZLE.bat ile taşınan eski dosyalar (depoya girmez)
+_eski_dosyalar/
+# Yayımlama çıktıları (docs/dagitim.md)
+yayin/
+yayin-exe/
+# Test sonuçları ve kapsam raporları
+TestResults/
+# Gizli ayarlar: API anahtarı User Secrets veya ortam değişkeninde tutulur, bu dosyalar asla depoya girmez
+appsettings.*.local.json
+*.env
+# Betik çıktıları
+kurulum_sonucu.txt
+final_sonucu.txt

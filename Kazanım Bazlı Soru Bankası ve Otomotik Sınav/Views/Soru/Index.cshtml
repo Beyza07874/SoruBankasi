@@ -1,0 +1,147 @@
+@using SoruBankasi.Business
+@using SoruBankasi.Entities
+@model List<Soru>
+@{
+    ViewData["Title"] = "Soru Bankası";
+    var filtre = (SoruFiltre)ViewBag.Filtre;
+    var kazanimlar = (List<Kazanim>)ViewBag.Kazanimlar;
+    var dersler = (List<string>)ViewBag.Dersler;
+    string[] zorlukAdlari = { "", "Kolay", "Orta", "Zor" };
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Soru Bankası</h2>
+    <div class="d-flex gap-2">
+        <a asp-controller="Zorluk" asp-action="Index" class="btn btn-outline-secondary">Zorluk analizi</a>
+        <a asp-action="Ekle" class="btn btn-primary">+ Yeni soru</a>
+    </div>
+</div>
+
+@if (TempData["Mesaj"] != null)
+{
+    <div class="alert alert-info">@TempData["Mesaj"]</div>
+}
+
+<!-- FİLTRELEME (GET formu: filtreler adres çubuğunda görünür, sayfa paylaşılabilir) -->
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <input name="Arama" value="@filtre.Arama" class="form-control" placeholder="Soru metninde ara" />
+    </div>
+    <div class="col-md-3">
+        <select name="KazanimId" class="form-select">
+            <option value="">Tüm kazanımlar</option>
+            @foreach (var k in kazanimlar)
+            {
+                <option value="@k.Id" selected="@(filtre.KazanimId == k.Id)">@k.Kod — @k.Ders</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <select name="Ders" class="form-select">
+            <option value="">Tüm dersler</option>
+            @foreach (var d in dersler)
+            {
+                <option value="@d" selected="@(filtre.Ders == d)">@d</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <select name="Tip" class="form-select">
+            <option value="">Tüm türler</option>
+            <option value="@SoruTipleri.CoktanSecmeli" selected="@(filtre.Tip == SoruTipleri.CoktanSecmeli)">Çoktan seçmeli</option>
+            <option value="@SoruTipleri.AcikUclu" selected="@(filtre.Tip == SoruTipleri.AcikUclu)">Açık uçlu</option>
+        </select>
+    </div>
+    <div class="col-md-1">
+        <select name="Zorluk" class="form-select">
+            <option value="">Zorluk</option>
+            @for (int z = 1; z <= 3; z++)
+            {
+                <option value="@z" selected="@(filtre.Zorluk == z)">@zorlukAdlari[z]</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-1 d-flex gap-1">
+        <button type="submit" class="btn btn-secondary w-100">Filtrele</button>
+    </div>
+</form>
+
+<p class="text-muted small">
+    @Model.Count soru listeleniyor.
+    <a asp-action="Index">Filtreleri temizle</a>
+</p>
+
+<table class="table align-middle">
+    <thead>
+        <tr>
+            <th style="width:45%">Soru</th>
+            <th>Kazanımlar</th>
+            <th>Tür</th>
+            <th>Zorluk</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var s in Model)
+        {
+            <tr>
+                <td>
+                    <div>@s.Metin</div>
+                    @if (s.Tip == SoruTipleri.CoktanSecmeli)
+                    {
+                        <ol type="A" class="small mb-0 mt-1">
+                            @foreach (var sec in s.Secenekler.OrderBy(x => x.Id))
+                            {
+                                <li class="@(sec.DogruMu ? "fw-bold text-success" : "")">@sec.Metin</li>
+                            }
+                        </ol>
+                    }
+                    else
+                    {
+                        <div class="small text-muted mt-1">Anahtar noktalar: @s.AnahtarNoktalar</div>
+                    }
+                </td>
+                <td>
+                    @foreach (var sk in s.SoruKazanimlar.OrderBy(x => x.Kazanim.Kod))
+                    {
+                        <span class="badge bg-info text-dark mb-1" title="@sk.Kazanim.Aciklama">@sk.Kazanim.Kod</span>
+                    }
+                </td>
+                <td>
+                    @if (s.Tip == SoruTipleri.CoktanSecmeli)
+                    {
+                        <span class="badge bg-secondary">Çoktan seçmeli</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning text-dark">Açık uçlu</span>
+                    }
+                </td>
+                <td>
+                    @(zorlukAdlari[Math.Clamp(s.Zorluk, 0, 3)])
+                    @* 11. hafta: tahmin farklıysa küçük bir uyarı (asıl karar öğretmenin) *@
+                    @if (s.TahminiZorluk is >= 1 and <= 3 && s.TahminiZorluk != s.Zorluk)
+                    {
+                        <span class="badge text-bg-light border" title="@s.ZorlukTahminGerekcesi">tahmin: @zorlukAdlari[s.TahminiZorluk.Value]</span>
+                    }
+                </td>
+                <td class="text-end text-nowrap">
+                    @if (s.SinavSorular.Any())
+                    {
+                        <span class="badge bg-light text-dark border" title="Sınavda kullanılan soru düzenlenemez/silinemez">
+                            @s.SinavSorular.Count sınavda
+                        </span>
+                    }
+                    else
+                    {
+                        <a asp-action="Duzenle" asp-route-id="@s.Id" class="btn btn-sm btn-outline-primary">Düzenle</a>
+                        <form asp-action="Sil" asp-route-id="@s.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('Bu soruyu silmek istediğinize emin misiniz?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

@@ -29,3 +29,59 @@ body {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
 }
+/* ---------------- 12. hafta: kazanım başarı grafiği ---------------- */
+.grafik-zemin {
+  position: relative;
+  height: 22px;
+  background: var(--bs-light);
+  border: 1px solid var(--bs-border-color);
+  border-radius: .25rem;
+  overflow: hidden;
+}
+
+.grafik-cubuk {
+  height: 100%;
+  transition: width .4s ease;
+}
+
+.grafik-esik {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(0, 0, 0, .25);
+}
+
+.grafik-karsilastirma {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  margin-left: -1px;
+  background: #212529;
+}
+
+/* Öğrenci × kazanım tablosu: hücre rengi başarıya göre */
+.isi-hucre {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- 14. hafta: erişilebilirlik ---------------- */
+/* Klavye ile gezinen kullanıcı odaklanılan bağlantıyı net görsün */
+a:focus-visible {
+  outline: 2px solid #258cfb;
+  outline-offset: 2px;
+}
+
+.navbar .nav-link.active {
+  font-weight: 600;
+  border-bottom: 2px solid #0d6efd;
+}
+
+/* Yazdırırken üst menü ve alt bilgi görünmesin (düğmeler için Bootstrap'in d-print-none sınıfı kullanılıyor) */
+@media print {
+  header, footer {
+    display: none !important;
+  }
+}

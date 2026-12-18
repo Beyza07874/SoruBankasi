@@ -1,0 +1,136 @@
+@using SoruBankasi.Business
+@using SoruBankasi.Entities
+@model Sonuc
+@{
+    var sinav = Model.Sinav;
+    ViewData["Title"] = sinav.Baslik + " – Sonuç";
+    bool ogretmenMi = (ViewBag.OgretmenMi as bool?) == true;
+    var sorular = sinav.SinavSorular.OrderBy(ss => ss.SiraNo).ToList();
+    var cevaplar = Model.Cevaplar.ToDictionary(c => c.SoruId);
+    int toplamPuan = sorular.Sum(s => s.Puan);
+    string harfler = "ABCDE";
+    bool gecTeslim = Model.TeslimTarihi != null
+                     && Model.TeslimTarihi > SinavUygulamaService.BitisZamani(Model) + SinavUygulamaService.TeslimToleransi;
+}
+
+@if (TempData["Mesaj"] != null)
+{
+    <div class="alert alert-info">@TempData["Mesaj"]</div>
+}
+
+<div class="d-flex justify-content-between align-items-start mb-2">
+    <div>
+        <h2 class="mb-0">@sinav.Baslik</h2>
+        <p class="text-muted mb-0">
+            Öğrenci: <strong>@Model.Ogrenci.AdSoyad</strong> ·
+            Başlangıç: @Model.BaslangicTarihi.ToString("dd.MM.yyyy HH:mm")
+            @if (Model.TeslimTarihi != null)
+            {
+                <span>· Teslim: @Model.TeslimTarihi.Value.ToString("dd.MM.yyyy HH:mm")</span>
+            }
+            @if (gecTeslim)
+            {
+                <span class="badge bg-danger">Süre sonrası teslim</span>
+            }
+        </p>
+    </div>
+    <div class="d-flex gap-2 d-print-none">
+        @if (Model.TeslimTarihi != null)
+        {
+            <a asp-controller="Rapor" asp-action="Ogrenci" asp-route-id="@Model.Id" class="btn btn-outline-info">@(ogretmenMi ? "Kazanım raporu" : "Kazanım raporum")</a>
+        }
+        @if (ogretmenMi)
+        {
+            <a asp-controller="Sinav" asp-action="Sonuclar" asp-route-id="@sinav.Id" class="btn btn-secondary">← Sınav sonuçları</a>
+        }
+        else
+        {
+            <a asp-action="Index" class="btn btn-secondary">← Sınavlarım</a>
+        }
+    </div>
+</div>
+
+@if (Model.Durum == SonucDurumlari.Tamamlandi)
+{
+    <div class="alert alert-success fs-5">Puan: <strong>@Model.ToplamPuan.ToString("0.##") / @toplamPuan</strong></div>
+}
+else if (Model.Durum == SonucDurumlari.OnayBekliyor)
+{
+    <div class="alert alert-warning">
+        Açık uçlu cevaplar öğretmen tarafından değerlendiriliyor.
+        Şu ana kadar kesinleşen puan: <strong>@Model.ToplamPuan.ToString("0.##")</strong> / @toplamPuan
+        @if (ogretmenMi)
+        {
+            <br /><a asp-controller="Degerlendirme" asp-action="Index">Onay bekleyen cevaplara git →</a>
+        }
+    </div>
+}
+else
+{
+    <div class="alert alert-secondary">Öğrenci sınavı henüz teslim etmedi.</div>
+}
+
+@foreach (var ss in sorular)
+{
+    var soru = ss.Soru;
+    cevaplar.TryGetValue(soru.Id, out var c);
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between">
+                <p class="mb-2"><strong>@ss.SiraNo.</strong> @soru.Metin</p>
+                <span class="text-nowrap ms-3">
+                    @if (c == null)
+                    {
+                        <span class="text-muted">– / @ss.Puan</span>
+                    }
+                    else if (c.Puan != null)
+                    {
+                        <strong>@c.Puan.Value.ToString("0.##") / @ss.Puan</strong>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning text-dark">Değerlendiriliyor</span>
+                    }
+                </span>
+            </div>
+
+            @if (soru.Tip == SoruTipleri.CoktanSecmeli)
+            {
+                var secenekler = soru.Secenekler.OrderBy(x => x.Id).ToList();
+                for (int i = 0; i < secenekler.Count && i < harfler.Length; i++)
+                {
+                    var sec = secenekler[i];
+                    bool secildi = c?.SecenekId == sec.Id;
+                    string sinif = sec.DogruMu ? "text-success fw-bold" : (secildi ? "text-danger" : "");
+                    <div class="ms-3 @sinif">
+                        @harfler[i]) @sec.Metin
+                        @if (secildi) { <span class="badge bg-light text-dark border">öğrencinin cevabı</span> }
+                        @if (sec.DogruMu) { <span>✓</span> }
+                    </div>
+                }
+                @if (c != null && c.SecenekId == null)
+                {
+                    <div class="ms-3 text-muted small mt-1">Boş bırakıldı.</div>
+                }
+            }
+            else
+            {
+                <div class="border rounded p-2 bg-light" style="white-space: pre-wrap">@(string.IsNullOrWhiteSpace(c?.VerilenCevap) ? "(boş bırakıldı)" : c!.VerilenCevap)</div>
+
+                @if (c != null && c.OgretmenOnayladi && !string.IsNullOrWhiteSpace(c.OgretmenNotu))
+                {
+                    <div class="small text-success mt-2">Öğretmen notu: @c.OgretmenNotu</div>
+                }
+
+                @* AI önerisi ÖĞRENCİYE gösterilmez (sadece öneridir); öğretmen görür *@
+                @if (ogretmenMi && c != null && c.Puan == null)
+                {
+                    <div class="small mt-2">
+                        AI önerisi: <strong>@(c.AiOnPuan?.ToString("0.##") ?? "-")</strong> / @ss.Puan
+                        <a asp-controller="Degerlendirme" asp-action="Incele" asp-route-id="@c.Id" class="ms-2">İncele ve onayla →</a>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+}

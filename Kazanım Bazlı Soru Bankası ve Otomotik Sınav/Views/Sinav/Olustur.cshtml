@@ -1,0 +1,107 @@
+@using SoruBankasi.Business
+@using SoruBankasi.Entities
+@model SinavFormu
+@{
+    ViewData["Title"] = "Otomatik Sınav Oluştur";
+    var havuz = (List<HavuzSatiri>)ViewBag.Havuz;
+    var secili = Model.KazanimIdler ?? new List<int>();
+}
+
+<h2>Otomatik Sınav Oluştur</h2>
+<p class="text-muted">
+    Kazanımları ve zorluk dağılımını seçin. Sorular bankadan <strong>rastgele ama dengeli</strong> seçilir:
+    kazanımlar sırayla dolaşılır, istenen kolay / orta / zor adetleri tutturulur, aynı soru iki kez gelmez.
+</p>
+
+<form asp-action="Olustur" method="post">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <label class="form-label fw-semibold" for="Baslik">Sınav başlığı</label>
+            <input id="Baslik" name="Baslik" value="@Model.Baslik" class="form-control" maxlength="200" placeholder="9. Sınıf 1. Dönem 1. Yazılı" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label fw-semibold" for="Tarih">Tarih</label>
+            <input id="Tarih" name="Tarih" type="datetime-local" value="@Model.Tarih.ToString("yyyy-MM-ddTHH:mm")" class="form-control" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label fw-semibold" for="SureDk">Süre (dk)</label>
+            <input id="SureDk" name="SureDk" type="number" min="1" max="300" value="@Model.SureDk" class="form-control" />
+        </div>
+    </div>
+
+    @if (havuz.All(h => h.Kolay + h.Orta + h.Zor == 0))
+    {
+        <div class="alert alert-warning">
+            <strong>Soru bankanız boş.</strong> Sınav, sadece <em>sizin eklediğiniz</em> sorulardan oluşturulur
+            (her öğretmen kendi sorularını görür). Bu yüzden kazanım kutucukları seçilemiyor.
+            Önce <a asp-controller="Soru" asp-action="Index">Soru Bankası</a>'ndan soru ekleyin.
+            Örnek sorularla denemek için <code>ogretmen@@ornek.com</code> hesabıyla giriş yapabilirsiniz.
+        </div>
+    }
+
+    <!-- KAZANIM SEÇİMİ + HAVUZ ÖZETİ -->
+    <label class="form-label fw-semibold">Kazanımlar ve bankadaki soru sayıları</label>
+    <table class="table table-sm table-bordered align-middle">
+        <thead class="table-light">
+            <tr>
+                <th style="width:40px"></th>
+                <th>Kazanım</th>
+                <th class="text-center">Kolay</th>
+                <th class="text-center">Orta</th>
+                <th class="text-center">Zor</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var h in havuz)
+            {
+                int toplamSoru = h.Kolay + h.Orta + h.Zor;
+                <tr class="@(toplamSoru == 0 ? "text-muted" : "")">
+                    <td class="text-center">
+                        <input class="form-check-input" type="checkbox" name="KazanimIdler" value="@h.KazanimId"
+                               id="kaz@(h.KazanimId)" checked="@secili.Contains(h.KazanimId)" disabled="@(toplamSoru == 0)" />
+                    </td>
+                    <td>
+                        <label for="kaz@(h.KazanimId)"><strong>@h.Kod</strong> <span class="text-muted">(@h.Ders)</span> — @h.Aciklama</label>
+                    </td>
+                    <td class="text-center">@h.Kolay</td>
+                    <td class="text-center">@h.Orta</td>
+                    <td class="text-center">@h.Zor</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="form-text mt-n2">Birden fazla kazanıma bağlı bir soru, her kazanımın satırında sayılır ama sınava en fazla bir kez girer.</p>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-3">
+            <label class="form-label fw-semibold" for="Tip">Soru türü</label>
+            <select id="Tip" name="Tip" class="form-select">
+                <option value="Hepsi" selected="@(Model.Tip == "Hepsi")">Hepsi</option>
+                <option value="@SoruTipleri.CoktanSecmeli" selected="@(Model.Tip == SoruTipleri.CoktanSecmeli)">Sadece çoktan seçmeli</option>
+                <option value="@SoruTipleri.AcikUclu" selected="@(Model.Tip == SoruTipleri.AcikUclu)">Sadece açık uçlu</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label fw-semibold" for="Kolay">Kolay</label>
+            <input id="Kolay" name="Kolay" type="number" min="0" max="50" value="@Model.Kolay" class="form-control" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label fw-semibold" for="Orta">Orta</label>
+            <input id="Orta" name="Orta" type="number" min="0" max="50" value="@Model.Orta" class="form-control" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label fw-semibold" for="Zor">Zor</label>
+            <input id="Zor" name="Zor" type="number" min="0" max="50" value="@Model.Zor" class="form-control" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label fw-semibold" for="Tohum">Tohum (isteğe bağlı)</label>
+            <input id="Tohum" name="Tohum" type="number" min="1" value="@Model.Tohum" class="form-control" placeholder="Boşsa rastgele" />
+            <div class="form-text">Aynı tohum + aynı soru bankası = aynı sınav.</div>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Sınavı oluştur</button>
+    <a asp-action="Index" class="btn btn-secondary">Vazgeç</a>
+</form>

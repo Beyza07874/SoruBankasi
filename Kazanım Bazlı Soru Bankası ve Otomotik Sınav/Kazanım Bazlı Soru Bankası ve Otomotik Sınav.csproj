@@ -4,7 +4,12 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Semantic versioning: BÜYÜK.KÜÇÜK.YAMA
+         0.1.0 = ara sürüm (8. hafta) · 0.2.0 = sınav uygulama + PDF + AI ön değerlendirme (9-10. hafta)
+         0.3.0 = zorluk tahmini + toplu değerlendirme + kazanım raporları (11-12. hafta) · 1.0.0 = final sürüm (15. hafta) -->
+    <Version>1.0.0</Version>
     <RootNamespace>Kazanım_Bazlı_Soru_Bankası_ve_Otomotik_Sınav</RootNamespace>
+	<UseAppHost>false</UseAppHost>
   </PropertyGroup>
 
   <ItemGroup>

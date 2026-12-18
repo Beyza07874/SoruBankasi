@@ -1,0 +1,78 @@
+@using SoruBankasi.Business
+@using SoruBankasi.Entities
+@model OgrenciRaporu
+@{
+    var sonuc = Model.Sonuc;
+    ViewData["Title"] = sonuc.Sinav.Baslik + " – Kazanım Raporum";
+    bool ogretmenMi = (ViewBag.OgretmenMi as bool?) == true;
+
+    // Sınıf ortalaması, öğrencinin çubuğunun üzerinde siyah çizgiyle gösterilir
+    var sinifYuzdeleri = Model.Sinif.Kazanimlar.ToDictionary(k => k.KazanimId, k => k.Yuzde);
+    var grafik = new KazanimGrafikModeli(Model.Ogrenci.Kazanimlar, sinifYuzdeleri, "sınıf ortalaması");
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="mb-0">@sonuc.Sinav.Baslik – Kazanım Raporu</h2>
+        <p class="text-muted mb-0">Öğrenci: <strong>@sonuc.Ogrenci.AdSoyad</strong></p>
+    </div>
+    <div class="d-print-none d-flex gap-2">
+        <a asp-controller="SinavUygulama" asp-action="Sonuc" asp-route-id="@sonuc.Id" class="btn btn-secondary">← Sınav sonucu</a>
+        <button type="button" class="btn btn-outline-primary" onclick="window.print()">Yazdır</button>
+    </div>
+</div>
+
+@if (sonuc.Durum != SonucDurumlari.Tamamlandi)
+{
+    <div class="alert alert-warning">
+        Bazı açık uçlu cevapların puanı henüz kesinleşmedi. Bu rapor sadece puanı belli olan sorularla hazırlandı ve değişebilir.
+    </div>
+}
+
+@if (Model.Ogrenci.BosMu)
+{
+    <p class="text-muted">Henüz kesinleşmiş puan yok.</p>
+}
+else
+{
+    <div class="card mb-3">
+        <div class="card-header">Kazanımlarına göre başarın</div>
+        <div class="card-body">
+            <partial name="_KazanimGrafigi" model="grafik" />
+        </div>
+    </div>
+
+    <table class="table table-sm align-middle">
+        <thead>
+            <tr>
+                <th>Kazanım</th>
+                <th>Açıklama</th>
+                <th class="text-end">Sen</th>
+                <th class="text-end">Sınıf</th>
+                <th>Durum</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var k in Model.Ogrenci.Kazanimlar)
+            {
+                var sinif = sinifYuzdeleri.GetValueOrDefault(k.KazanimId);
+                <tr>
+                    <td class="fw-semibold">@k.Kod</td>
+                    <td class="small">@k.Aciklama</td>
+                    <td class="text-end">%@(k.Yuzde?.ToString("0.#") ?? "-")</td>
+                    <td class="text-end text-muted">%@(sinif?.ToString("0.#") ?? "-")</td>
+                    <td><span class="badge bg-@KazanimHesaplayici.Renk(k.Yuzde) @(KazanimHesaplayici.Renk(k.Yuzde) == "warning" ? "text-dark" : "")">@KazanimHesaplayici.Duzey(k.Yuzde)</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    var calisilacak = Model.Ogrenci.Kazanimlar.Where(k => k.Yuzde < KazanimHesaplayici.KismenEsigi).ToList();
+    if (calisilacak.Count > 0)
+    {
+        <div class="alert alert-light border">
+            <strong>@(ogretmenMi ? "Öğrencinin tekrar etmesi önerilen" : "Tekrar etmen önerilen") kazanımlar:</strong>
+            @string.Join(", ", calisilacak.Select(k => k.Kod + " (" + k.Aciklama + ")"))
+        </div>
+    }
+}

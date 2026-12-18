@@ -1,7 +1,14 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
+    <!-- 9. hafta: PDF üretimi (Community lisansı: ücretsiz) -->
+    <PackageReference Include="QuestPDF" Version="2025.7.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 13. hafta: test projesi "internal" metotları (ör. AI yanıtı çözümleme) test edebilsin -->
+    <InternalsVisibleTo Include="SoruBankasi.Tests" />
   </ItemGroup>
 
   <ItemGroup>

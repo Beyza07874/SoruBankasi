@@ -1,0 +1,77 @@
+@using SoruBankasi.Business
+@model GenelRapor
+@{
+    ViewData["Title"] = "Raporlar";
+    var r = Model.Rapor;
+}
+
+<h2>Sonuç ve Kazanım Raporları</h2>
+<p class="text-muted">Bütün sınavlarınızdaki kesinleşmiş cevaplara göre kazanım başarısı. Sınav bazında ayrıntı için aşağıdaki listeden bir sınav seçin.</p>
+
+@if (r.EksikVeri > 0)
+{
+    <div class="alert alert-warning">
+        @r.EksikVeri açık uçlu cevap onay beklediği için hesaba katılmadı.
+        <a asp-controller="Degerlendirme" asp-action="Toplu" class="alert-link">Toplu değerlendirme →</a>
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header">Bütün sınavlarda kazanım başarısı</div>
+            <div class="card-body">
+                <partial name="_KazanimGrafigi" model="new KazanimGrafikModeli(r.Kazanimlar)" />
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card h-100 border-info">
+            <div class="card-header">Özet</div>
+            <div class="card-body"><p class="mb-0">@ViewBag.Ozet</p></div>
+        </div>
+    </div>
+</div>
+
+<h4 class="mt-4">Sınavlar</h4>
+@if (Model.Sinavlar.Count == 0)
+{
+    <p class="text-muted">Henüz sınav yok.</p>
+}
+else
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Sınav</th>
+                <th>Tarih</th>
+                <th class="text-end">Teslim eden</th>
+                <th class="text-end">Kesinleşen</th>
+                <th class="text-end">Ortalama</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var s in Model.Sinavlar)
+            {
+                <tr>
+                    <td>@s.Baslik</td>
+                    <td>@s.Tarih.ToString("dd.MM.yyyy")</td>
+                    <td class="text-end">@s.TeslimEden</td>
+                    <td class="text-end">@s.Tamamlanan</td>
+                    <td class="text-end">@(s.Ortalama?.ToString("0.#") ?? "-")</td>
+                    <td class="text-end">
+                        @if (s.TeslimEden > 0)
+                        {
+                            <a asp-action="Sinav" asp-route-id="@s.SinavId" class="btn btn-sm btn-primary">Kazanım raporu</a>
+                        }
+                        else
+                        {
+                            <span class="text-muted small">Henüz giren yok</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
